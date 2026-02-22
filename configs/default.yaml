@@ -1,0 +1,160 @@
+# =============================================================================
+# ShadowGuard - Default Configuration
+# =============================================================================
+# Tunable parameters for the four-stage pipeline (SEM, PGO, fusion, NR selection).
+# Override any value here; unspecified keys fall back to built-in defaults.
+# =============================================================================
+
+# --- SEM-Gated Global Exposure ---
+global_enhancement:
+  global_expo: 28.0          # Shadow exposure multiplier (SEM-gated)
+  highlight_comp: 0.65       # Highlight compression factor
+  target_bright: 0.68        # Target mean brightness for NR scoring
+
+# --- Stage 1: Shadow Estimation Map (SEM) ---
+shadow_gate:
+  ratio_win: 21              # Luminance ratio cue kernel size (odd integer)
+  ratio_weight: 0.48         # Luminance ratio cue weight in SEM fusion
+  chroma_sigma: 1.8          # Chroma stability cue Gaussian sigma
+  chroma_weight: 0.40        # Chroma stability cue weight in SEM fusion
+  lp_sigma: 12.0             # Low-frequency darkness cue Gaussian sigma
+  lp_weight: 0.12            # Low-frequency darkness cue weight in SEM fusion
+  sigma_edge: 0.10           # Edge-aware smoothness sigma for PGO
+
+# --- Full-Reference Evaluation ---
+processing:
+  crop_px: 12                # Border crop (pixels) for PSNR/SSIM evaluation
+
+# --- Default Paths ---
+paths:
+  default_input_dir: "data/"
+  default_gt_dir: ""         # Empty = no GT evaluation
+  default_output_dir: "outputs/"
+
+# --- Stage 2: Per-pixel Gain Optimization (PGO) View Definitions ---
+# Each view produces one exposure candidate. Five views + one Laplacian-pyramid
+# fused candidate = six total. NR selection picks the best.
+views:
+  - name: V1_clean
+    TAU0: 0.76
+    DELTA_TAU: 0.20
+    TAU_MIN: 0.50
+    TAU_MAX: 0.95
+    G_MIN: 0.90
+    G_MAX: 5.2
+    MU: 12.0
+    LAMBDA_S: 0.52
+    LAMBDA_R: 0.48
+    BETA: 0.95
+    POST_LIFT: 0.08
+    prefer: light
+    expo_sigma: 0.24
+    wE: 0.50
+    wC: 0.25
+    wS: 0.25
+    gate_pow: 1.1
+    blend_pow: 1.15
+
+  - name: V2_balanced
+    TAU0: 0.80
+    DELTA_TAU: 0.22
+    TAU_MIN: 0.50
+    TAU_MAX: 0.98
+    G_MIN: 0.90
+    G_MAX: 5.8
+    MU: 12.0
+    LAMBDA_S: 0.45
+    LAMBDA_R: 0.38
+    BETA: 0.85
+    POST_LIFT: 0.12
+    prefer: neutral
+    expo_sigma: 0.22
+    wE: 0.45
+    wC: 0.30
+    wS: 0.25
+    gate_pow: 1.0
+    blend_pow: 1.10
+
+  - name: V3_detail
+    TAU0: 0.80
+    DELTA_TAU: 0.24
+    TAU_MIN: 0.48
+    TAU_MAX: 0.98
+    G_MIN: 0.90
+    G_MAX: 6.5
+    MU: 12.0
+    LAMBDA_S: 0.35
+    LAMBDA_R: 0.30
+    BETA: 0.80
+    POST_LIFT: 0.14
+    prefer: shadow
+    expo_sigma: 0.18
+    wE: 0.48
+    wC: 0.32
+    wS: 0.20
+    gate_pow: 1.1
+    blend_pow: 1.05
+
+  - name: V4_bright
+    TAU0: 0.82
+    DELTA_TAU: 0.28
+    TAU_MIN: 0.48
+    TAU_MAX: 1.00
+    G_MIN: 0.90
+    G_MAX: 7.0
+    MU: 12.0
+    LAMBDA_S: 0.30
+    LAMBDA_R: 0.25
+    BETA: 0.75
+    POST_LIFT: 0.16
+    prefer: shadow
+    expo_sigma: 0.16
+    wE: 0.48
+    wC: 0.32
+    wS: 0.20
+    gate_pow: 1.2
+    blend_pow: 1.00
+
+  - name: V5_boost
+    TAU0: 0.84
+    DELTA_TAU: 0.32
+    TAU_MIN: 0.52
+    TAU_MAX: 0.98
+    G_MIN: 0.90
+    G_MAX: 6.5
+    MU: 12.0
+    LAMBDA_S: 0.35
+    LAMBDA_R: 0.28
+    BETA: 0.78
+    POST_LIFT: 0.10
+    prefer: shadow
+    expo_sigma: 0.22
+    wE: 0.42
+    wC: 0.38
+    wS: 0.20
+    gate_pow: 1.15
+    blend_pow: 1.00
+
+# --- Stage 4: No-Reference (NR) Selection Weights ---
+# Blind quality scorer with two hard guards. Lower total = better.
+quality_assessment:
+  exp_loss: 0.9              # Exposure deviation penalty
+  noise: 0.6                 # Estimated noise level
+  cast: 0.4                  # Color cast penalty
+  contrast: 0.50             # Contrast reward (subtracted)
+  overboost: 0.5             # Over-brightness rejection penalty
+  overshoot: 0.5             # Edge-overshoot suppression penalty
+
+# --- Bright-Region Masks ---
+# Hard-copy back windows and light fixtures from the original.
+masks:
+  window_y_thr: 0.68         # Luminance threshold for bright-region detection
+  window_gate_thr: 0.35      # SEM threshold (non-shadow) for bright-region detection
+  window_sat_thr: 0.20       # Saturation threshold for bright-region detection
+  window_min_area: 480       # Min connected-component area (soft mask)
+  hard_window_min_area: 400  # Min connected-component area (hard mask)
+
+# --- Stage 3: Multi-Scale Laplacian-Pyramid Fusion ---
+fusion:
+  pyramid_levels: 6          # Laplacian pyramid depth
+  saturation_boost_k: 1.2    # Post-enhancement saturation boost
